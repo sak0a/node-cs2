@@ -111,6 +111,9 @@ npx node-cs2 login --mafile bot.maFile       # 2FA codes from a Steam Desktop Au
 
 Never commit passwords, shared secrets or tokens. Add `.steam-tokens/` to `.gitignore`.
 
+To try it against a real account, copy `examples/.env.example` to `examples/.env` (git-ignored), fill it in, and run
+`node --env-file=examples/.env examples/login.js`.
+
 ## Core Features
 
 ### Item Inspection

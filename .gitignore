@@ -52,3 +52,6 @@ atlassian-ide-plugin.xml
 
 # Steam refresh tokens written by `node-cs2 login`
 .steam-tokens/
+
+# Local example credentials
+examples/.env
