@@ -1,5 +1,22 @@
 # Release Notes
 
+## v2.8.0 - Headless Steam login, Steam Guard 2FA and documentation site
+
+- New `NodeCS2.login(user, options)` (also `require('node-cs2/auth')`) logs a steam-user client on without ever
+  blocking on a Steam Guard prompt. It tries a refresh token first, then the password, and generates Steam Guard
+  mobile codes from the authenticator's shared secret or a `.maFile`. New and renewed refresh tokens are saved to a
+  token store. Failures reject with a typed `SteamAuthError` (`code`, `eresult`, `retryable`) instead of hanging.
+- New `npx node-cs2 login` command: a one-time interactive login that saves a refresh token, for accounts with email
+  Steam Guard or for deployments (`--print-token`).
+- New documentation site at https://sak0a.github.io/node-cs2/, with `llms.txt` / `llms-full.txt` for AI tools,
+  install instructions for npm, pnpm, yarn and bun, and an API reference checked against the code. The README is
+  shorter, and `EXAMPLES.md` / `DETAILED_DOCUMENTATION.md` now link to the site.
+- `steam-totp` is now a direct dependency (it was already installed through steam-user).
+
+Compatibility: no breaking changes, no Game Coordinator message changes, and the same protobuf snapshot as v2.7.2.
+Refresh-token login needs steam-user 4.28+. Verified live: password + 2FA login, refresh-token login, GC connection
+and a profile read with a real account.
+
 ## v2.7.2 - December CS2 protocol sync
 
 - Synced protobufs through GameTracking-CS2 commit `1f0929becf45ae98da160cdc3e62e84745fdeebc`
