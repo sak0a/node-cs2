@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased - Headless Steam login and Steam Guard 2FA
+
+### Added
+
+- `NodeCS2.login(user, options)` and `require('node-cs2/auth')`: logs a `steam-user` client on without ever blocking on a Steam Guard prompt
+  - Tries refresh tokens first (option, `STEAM_REFRESH_TOKEN`, or the token store; longest-lived first), then account name + password
+  - Generates Steam Guard mobile codes from `sharedSecret` / `STEAM_SHARED_SECRET` or a Steam Desktop Authenticator `.maFile`, using Steam's server time; a rejected code is retried once in the next 30-second window
+  - Saves new and renewed refresh tokens to a token store (a directory with `0600` files, or a custom `{ get, set, delete }` object) and enables `renewRefreshTokens`
+  - Drops expired or rejected stored tokens and falls back to the password
+  - Rejects with `SteamAuthError` (`code`, `eresult`, `retryable`) instead of hanging: `MISSING_CREDENTIALS`, `INVALID_CREDENTIALS`, `STEAM_GUARD_EMAIL_REQUIRED`, `TWO_FACTOR_REQUIRED`, `TWO_FACTOR_MISMATCH`, `RATE_LIMITED`, `ACCOUNT_UNAVAILABLE`, `INVALID_MAFILE`, `TIMEOUT`, `LOGIN_FAILED`
+  - Optional `onSteamGuard` callback for email codes or manual mobile codes
+- `npx node-cs2 login`: one-time interactive login that saves a refresh token (`--print-token` prints `STEAM_REFRESH_TOKEN=...`, `--mafile` reads 2FA secrets)
+- `steam-totp` is now a direct dependency (it was already installed through `steam-user`)
+
+### Changed
+
+- README and EXAMPLES log in with `NodeCS2.login()`. The "sentry file" example was removed; steam-user 5 no longer supports sentry files.
+- The authenticated live runner logs in through `NodeCS2.login()` and accepts `STEAM_SHARED_SECRET` / `STEAM_MAFILE`
+- `test-commend.js` reads credentials from the environment instead of the source file
+
 ## v2.7.2 - December CS2 protocol sync
 
 ### Changed

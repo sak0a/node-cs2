@@ -2,6 +2,7 @@ import { EventEmitter } from 'events';
 import SteamUser = require('steam-user');
 import SteamID = require('steamid');
 import * as Responses from './responses';
+import Auth = require('./auth');
 
 declare namespace NodeCS2 {
 	// ─── Enums ──────────────────────────────────────────────────────────────────
@@ -154,6 +155,18 @@ declare namespace NodeCS2 {
 		/** A sent mutation may have completed despite the error. Never retry automatically. */
 		uncertain: boolean;
 	}
+
+	// ─── Steam login (see also require('node-cs2/auth')) ───────────────────────
+
+	type LoginOptions = Auth.LoginOptions;
+	type LoginResult = Auth.LoginResult;
+	type TokenStore = Auth.TokenStore;
+	type SteamGuardRequest = Auth.SteamGuardRequest;
+	type SteamAuthErrorCode = Auth.SteamAuthErrorCode;
+	const SteamAuthError: typeof Auth.SteamAuthError;
+	type SteamAuthError = Auth.SteamAuthError;
+	/** Log a steam-user client on without ever blocking on a Steam Guard prompt. */
+	function login(steam: SteamUser, options?: LoginOptions): Promise<LoginResult>;
 
 	interface ShareCodeDetails {
 		matchId: string;

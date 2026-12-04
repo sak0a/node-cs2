@@ -49,3 +49,9 @@ atlassian-ide-plugin.xml
 
 # Crashlytics plugin (for Android Studio and IntelliJ)
 .claude
+
+# Steam refresh tokens written by `node-cs2 login`
+.steam-tokens/
+
+# Local example credentials
+examples/.env

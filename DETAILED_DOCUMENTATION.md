@@ -82,6 +82,30 @@ new NodeCS2(steamUser);
 
 - `Error` if `steam-user` version is incompatible
 
+### `NodeCS2.login(steamUser, options?)`
+
+Logs `steamUser` on without ever waiting on a Steam Guard prompt (also exported as `require('node-cs2/auth').login`).
+
+```javascript
+const { method, steamID, tokenSaved, warnings } = await NodeCS2.login(user, { tokenStore: '.steam-tokens' });
+```
+
+**Order of attempts:** refresh tokens (`refreshToken`, `STEAM_REFRESH_TOKEN`, token store; longest-lived first), then
+`accountName` + `password`. Steam Guard mobile codes are generated from `sharedSecret` / `maFile`. Email codes and
+codes without a secret go to `onSteamGuard`, or the call rejects.
+
+**Options** (each defaults to the environment variable in brackets): `accountName` [`STEAM_ACCOUNT_NAME`, `STEAM_USERNAME`],
+`password` [`STEAM_PASSWORD`], `sharedSecret` [`STEAM_SHARED_SECRET`], `maFile` [`STEAM_MAFILE`], `refreshToken`
+[`STEAM_REFRESH_TOKEN`], `tokenStore` [`STEAM_TOKEN_STORE`]: a directory, `{ get, set, delete }`, or `false`.
+Also `renewRefreshTokens` (default `true` with a store), `onSteamGuard({ type, domain, lastCodeWrong })`,
+`timeOffset`, `timeout` (default 90000 ms per attempt), `maxCodeAttempts` (default 2), `logOnOptions`, `env`
+(`false` ignores the environment).
+
+**Resolves:** `{ steamID, method: 'refreshToken' | 'password' | 'existing', tokenSaved, warnings }`
+
+**Rejects:** `NodeCS2.SteamAuthError` with `code`, `eresult` and `retryable`. Only `TIMEOUT` and `LOGIN_FAILED` are
+retryable. Retrying the others can't succeed, and repeated logins trigger Steam's rate limit (`RATE_LIMITED`).
+
 ### Methods
 
 #### Connection Methods

@@ -18,6 +18,7 @@ Modern **CS2/CS:GO Game Coordinator integration** with the latest **GameTracking
 - **Recurring Missions** - Request and track mission schedules
 - **Premier Season** - Access premier season data and leaderboards
 - **Enhanced Error Handling** - Comprehensive error detection and validation
+- **Headless Steam Login** - Refresh tokens and automatic Steam Guard 2FA codes; never blocks on a prompt
 - **100% Backward Compatible** - Drop-in replacement for `globaloffensive`
 
 ## Installation
@@ -35,9 +36,11 @@ const NodeCS2 = require('node-cs2');
 const user = new SteamUser();
 const cs2 = new NodeCS2(user);
 
-user.logOn({
-	accountName: 'your_username',
-	password: 'your_password'
+// Reads STEAM_ACCOUNT_NAME, STEAM_PASSWORD and STEAM_SHARED_SECRET (or STEAM_REFRESH_TOKEN)
+// from the environment, answers Steam Guard automatically and never prompts.
+NodeCS2.login(user, { tokenStore: '.steam-tokens' }).catch((err) => {
+	console.error(`Steam login failed [${err.code}]: ${err.message}`);
+	process.exit(1);
 });
 
 user.on('loggedOn', () => {
@@ -56,6 +59,60 @@ cs2.on('connectedToGC', async () => {
 	console.log('Item:', item);
 });
 ```
+
+## Steam Login & Steam Guard (2FA)
+
+`NodeCS2.login(user, options)` (also available as `require('node-cs2/auth')`) logs a `steam-user` client on
+without ever blocking on a Steam Guard prompt, so bots, containers and AI agents can start unattended:
+
+1. **Refresh token first.** It uses `refreshToken` / `STEAM_REFRESH_TOKEN` or the token store, whichever lasts
+   longer. No password and no 2FA are needed. Steam refresh tokens last about 200 days and are renewed automatically
+   while a token store is configured.
+2. **Then password + automatic 2FA.** Steam Guard mobile codes are generated from the authenticator's
+   `sharedSecret` / `STEAM_SHARED_SECRET` (or an unencrypted Steam Desktop Authenticator `.maFile`), with
+   the clock synced to Steam's servers. A rejected code is retried once in the next 30-second window.
+3. **Every new token is saved** to the token store, so the next start skips the password entirely.
+
+| Environment variable                                         | Purpose                                                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `STEAM_REFRESH_TOKEN`                                        | Log in with a refresh token (steam-user >= 4.28)                                |
+| `STEAM_ACCOUNT_NAME` (or `STEAM_USERNAME`), `STEAM_PASSWORD` | Password login                                                                  |
+| `STEAM_SHARED_SECRET` or `STEAM_MAFILE`                      | Generate Steam Guard mobile codes                                               |
+| `STEAM_TOKEN_STORE`                                          | Directory where refresh tokens are saved (`<account>.refresh-token`, mode 0600) |
+
+```javascript
+const { login, SteamAuthError } = require('node-cs2/auth');
+
+try {
+	const { method, warnings } = await login(user, {
+		tokenStore: '.steam-tokens', // or { get(key), set(key, token), delete(key) } for Redis/DB
+		// Optional: answer email codes (or mobile codes without a shared secret) yourself
+		onSteamGuard: async ({ type, domain, lastCodeWrong }) => askSomeone(type, domain)
+	});
+	console.log(`Logged in via ${method}`, warnings);
+} catch (err) {
+	if (err instanceof SteamAuthError && !err.retryable) {
+		// MISSING_CREDENTIALS, INVALID_CREDENTIALS, STEAM_GUARD_EMAIL_REQUIRED, TWO_FACTOR_REQUIRED,
+		// TWO_FACTOR_MISMATCH, RATE_LIMITED, ACCOUNT_UNAVAILABLE, INVALID_MAFILE: fix the setup
+		// instead of retrying in a loop, which only makes Steam rate-limit the IP.
+	}
+	throw err;
+}
+```
+
+**Accounts without a mobile authenticator** (email Steam Guard) can't generate codes headlessly. Log in once
+interactively and keep the refresh token instead:
+
+```bash
+npx node-cs2 login                          # prompts for password + Steam Guard code, saves .steam-tokens/
+npx node-cs2 login --print-token >> .env     # or print STEAM_REFRESH_TOKEN=... for a deployment
+npx node-cs2 login --mafile bot.maFile       # 2FA codes from a Steam Desktop Authenticator file
+```
+
+Never commit passwords, shared secrets or tokens. Add `.steam-tokens/` to `.gitignore`.
+
+To try it against a real account, copy `examples/.env.example` to `examples/.env` (git-ignored), fill it in, and run
+`node --env-file=examples/.env examples/login.js`.
 
 ## Core Features
 
@@ -190,7 +247,7 @@ const cs2 = new NodeCS2(steamUser);
 ## Requirements
 
 - Node.js >= 14.0.0
-- steam-user >= 4.2.0
+- steam-user >= 4.2.0 (>= 4.28 for refresh-token login)
 
 ## License
 

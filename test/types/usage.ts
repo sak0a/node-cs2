@@ -30,3 +30,17 @@ cs.cancelPendingRequests();
 cs.dispose();
 // @ts-expect-error Item IDs must not lose precision through number coercion.
 cs.applyPatch(9007199254740993, '2');
+const loggedOn: Promise<CS2.LoginResult> = CS2.login(new SteamUser(), {
+	sharedSecret: 'c2VjcmV0',
+	tokenStore: '.steam-tokens',
+	onSteamGuard: async ({ type, domain }) => (type === 'email' ? `code-for-${domain}` : '12345')
+});
+loggedOn.catch((err: unknown) => {
+	if (err instanceof CS2.SteamAuthError) {
+		const code: CS2.SteamAuthErrorCode = err.code;
+		const retry: boolean = err.retryable;
+	}
+});
+import auth = require('../../auth');
+const store: auth.TokenStore = auth.fileTokenStore('.steam-tokens');
+const viaSubpath: Promise<auth.LoginResult> = auth.login(new SteamUser(), { tokenStore: store, env: false });

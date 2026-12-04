@@ -4,6 +4,15 @@
 const fs = require('fs');
 const { isDeepStrictEqual } = require('util');
 const NodeCS2 = require('../');
+// Login failures a human has to fix (credentials, Steam Guard setup) rather than outages.
+const AUTH_PREREQUISITES = new Set([
+	'MISSING_CREDENTIALS',
+	'INVALID_CREDENTIALS',
+	'STEAM_GUARD_EMAIL_REQUIRED',
+	'TWO_FACTOR_REQUIRED',
+	'TWO_FACTOR_MISMATCH',
+	'INVALID_MAFILE'
+]);
 const SNAPSHOT = '3fc98e763328f7d1627405b389d1b6b69c5b0e38';
 const READS = new Set(['profile', 'inspect', 'missions', 'casket']);
 const MUTATIONS = {
@@ -152,22 +161,17 @@ async function main(argv = process.argv.slice(2), env = process.env, dependencie
 		// Keep error events handled after individual waiters settle.
 		steam.on('error', () => {});
 		cs.on('error', () => {});
-		const loggedOn = waitEvent(steam, 'loggedOn', 60000);
-		waiters.push(loggedOn.cancel);
-		steam.logOn(
-			env.STEAM_REFRESH_TOKEN
-				? { refreshToken: env.STEAM_REFRESH_TOKEN }
-				: {
-						accountName: env.STEAM_ACCOUNT_NAME,
-						password: env.STEAM_PASSWORD,
-						twoFactorCode: env.STEAM_TWO_FACTOR_CODE
-					}
-		);
+		// Never prompts: 2FA codes come from STEAM_SHARED_SECRET/STEAM_MAFILE or a one-off
+		// STEAM_TWO_FACTOR_CODE. tokenStore:false keeps refresh tokens off disk.
 		try {
-			await loggedOn.promise;
+			await NodeCS2.login(steam, {
+				env,
+				tokenStore: false,
+				timeout: 60000,
+				onSteamGuard: env.STEAM_TWO_FACTOR_CODE ? () => env.STEAM_TWO_FACTOR_CODE : undefined
+			});
 		} catch (error) {
-			if ([5, 63, 65, 85, 88].includes(error.eresult))
-				throw failure('PREREQUISITE', 'Steam authentication requires attention');
+			if (AUTH_PREREQUISITES.has(error.code)) throw failure('PREREQUISITE', 'Steam authentication requires attention');
 			throw error;
 		}
 		const connected = waitEvent(cs, 'connectedToGC', 60000);

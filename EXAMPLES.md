@@ -29,9 +29,11 @@ const NodeCS2 = require('node-cs2');
 const user = new SteamUser();
 const cs2 = new NodeCS2(user);
 
-user.logOn({
-	accountName: 'your_username',
-	password: 'your_password'
+// Credentials from STEAM_ACCOUNT_NAME / STEAM_PASSWORD / STEAM_SHARED_SECRET.
+// See "Headless Login with Steam Guard" for refresh tokens and options.
+NodeCS2.login(user).catch((err) => {
+	console.error(`Steam login failed [${err.code}]: ${err.message}`);
+	process.exit(1);
 });
 
 user.on('loggedOn', () => {
@@ -52,36 +54,57 @@ cs2.on('connectedToGC', () => {
 });
 ```
 
-### Using Sentry File (Recommended)
+### Headless Login with Steam Guard (Recommended)
+
+`NodeCS2.login()` never waits on a terminal prompt. It tries a saved refresh token first, then logs in with the
+password and generates the Steam Guard mobile code from the authenticator's shared secret. New refresh tokens are
+saved to the token store, so later starts don't need the password or 2FA.
 
 ```javascript
 const SteamUser = require('steam-user');
 const NodeCS2 = require('node-cs2');
-const fs = require('fs');
 
 const user = new SteamUser();
 const cs2 = new NodeCS2(user);
 
-// Load sentry file if exists
-if (fs.existsSync('sentry.bin')) {
-	user.logOn({
-		accountName: 'your_username',
-		password: 'your_password',
-		sentry: fs.readFileSync('sentry.bin')
+NodeCS2.login(user, {
+	accountName: process.env.STEAM_ACCOUNT_NAME,
+	password: process.env.STEAM_PASSWORD,
+	sharedSecret: process.env.STEAM_SHARED_SECRET, // or maFile: './bot.maFile'
+	tokenStore: '.steam-tokens' // keep out of git
+})
+	.then(({ method }) => console.log(`Logged in via ${method}`))
+	.catch((err) => {
+		// err.code: MISSING_CREDENTIALS, INVALID_CREDENTIALS, TWO_FACTOR_REQUIRED, RATE_LIMITED, ...
+		console.error(`Steam login failed [${err.code}]: ${err.message}`);
+		process.exit(1);
 	});
-} else {
-	user.logOn({
-		accountName: 'your_username',
-		password: 'your_password'
-	});
-}
 
-// Save sentry file after login
-user.on('loggedOn', () => {
-	if (user.sentry) {
-		fs.writeFileSync('sentry.bin', user.sentry);
+user.on('loggedOn', () => user.gamesPlayed([730]));
+```
+
+All options default to environment variables (`STEAM_ACCOUNT_NAME`, `STEAM_PASSWORD`, `STEAM_SHARED_SECRET`,
+`STEAM_MAFILE`, `STEAM_REFRESH_TOKEN`, `STEAM_TOKEN_STORE`), so `await NodeCS2.login(user)` is enough when they are set.
+
+For accounts with **email** Steam Guard (no mobile authenticator), run `npx node-cs2 login` once to create a
+refresh token, or answer codes yourself:
+
+```javascript
+await NodeCS2.login(user, {
+	tokenStore: '.steam-tokens',
+	onSteamGuard: async ({ type, domain }) => getCodeFromYourInbox(domain)
+});
+```
+
+Store tokens in a database instead of files with a custom store:
+
+```javascript
+await NodeCS2.login(user, {
+	tokenStore: {
+		get: (account) => redis.get(`steam:token:${account}`),
+		set: (account, token) => redis.set(`steam:token:${account}`, token),
+		delete: (account) => redis.del(`steam:token:${account}`)
 	}
-	user.gamesPlayed([730]);
 });
 ```
 
@@ -847,9 +870,11 @@ const INSPECT_URLS = [
 ];
 
 // Setup
-user.logOn({
-	accountName: 'your_username',
-	password: 'your_password'
+// Credentials from STEAM_ACCOUNT_NAME / STEAM_PASSWORD / STEAM_SHARED_SECRET.
+// See "Headless Login with Steam Guard" for refresh tokens and options.
+NodeCS2.login(user).catch((err) => {
+	console.error(`Steam login failed [${err.code}]: ${err.message}`);
+	process.exit(1);
 });
 
 user.on('loggedOn', () => {
