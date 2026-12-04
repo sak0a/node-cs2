@@ -133,7 +133,9 @@ async function main(argv = process.argv.slice(2), env = process.env) {
 		console.error(`Logged in as ${result.steamID} (${result.method === 'password' ? 'new login' : 'existing token'}).`);
 		for (const warning of result.warnings) console.error(`Warning: ${warning}`);
 		if (result.tokenSaved || result.method === 'refreshToken') {
-			console.error(`Refresh token saved to ${path.resolve(tokenStore, `${key}.refresh-token`)}`);
+			console.error(
+				`Refresh token ${result.tokenSaved ? 'saved to' : 'already stored in'} ${path.resolve(tokenStore, `${key}.refresh-token`)}`
+			);
 			console.error('Keep this directory out of version control. Use it with: login(user, { tokenStore })');
 		}
 		if (args.printToken) {
