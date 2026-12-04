@@ -1,284 +1,108 @@
 # node-cs2
 
-[![npm version](https://badge.fury.io/js/node-cs2.svg)](https://badge.fury.io/js/node-cs2)
+[![npm version](https://badge.fury.io/js/node-cs2.svg)](https://www.npmjs.com/package/node-cs2)
 [![Node.js Version](https://img.shields.io/node/v/node-cs2.svg)](https://nodejs.org/)
 [![Downloads](https://img.shields.io/npm/dm/node-cs2.svg)](https://npmjs.com/package/node-cs2)
+[![Documentation](https://img.shields.io/badge/docs-VitePress-blue)](https://sak0a.github.io/node-cs2/)
+[![Sponsor](https://img.shields.io/badge/sponsor-♥-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/sak0a)
+[![PayPal](https://img.shields.io/badge/PayPal-donate-0070ba?logo=paypal)](https://www.paypal.com/paypalme/sakoacom)
 
-Modern **CS2/CS:GO Game Coordinator integration** with the latest **GameTracking-CS2 protobuf definitions**. This package provides a simple API for interacting with the Counter-Strike 2 and CS:GO Game Coordinator, with full support for all modern CS2 features.
+A Node.js client for the Counter-Strike 2 Game Coordinator, built on [steam-user](https://github.com/DoctorMcKay/node-steam-user). Inspect items, manage inventories and storage units, read match and profile data, and log in headlessly with automatic Steam Guard codes. Ships current [GameTracking-CS2](https://github.com/SteamDatabase/GameTracking-CS2) protobufs.
 
-> **Note:** Large portions of this library were generated with the assistance of AI. While core functionality has been verified, some features — particularly around volatile items — may not have been thoroughly tested and could behave unexpectedly. If you discover a bug or have a working fix for an open issue, I'd appreciate it if you could submit a Pull Request or leave a comment on the [GitHub Issue](https://github.com/sak0a/node-cs2/issues) with your solution. Community contributions help make this project better for everyone.
+**[Read the documentation →](https://sak0a.github.io/node-cs2/)**
 
-## Features
+## Install
 
-- **Latest Protobuf Definitions** - Always up-to-date with GameTracking-CS2
-- **Complete Field Support** - All modern CS2 fields including `highlight_reel`, `wrapped_sticker`, `variations`
-- **Promise-Based API** - Modern async/await support with backward-compatible callbacks
-- **Volatile Items** - Support for rental items and temporary items
-- **XP Shop & Rewards** - Redeem rewards and track XP progress
-- **Recurring Missions** - Request and track mission schedules
-- **Premier Season** - Access premier season data and leaderboards
-- **Enhanced Error Handling** - Comprehensive error detection and validation
-- **Headless Steam Login** - Refresh tokens and automatic Steam Guard 2FA codes; never blocks on a prompt
-- **100% Backward Compatible** - Drop-in replacement for `globaloffensive`
+Requires Node.js **14+** and `steam-user` **4.2+** (4.28+ for refresh-token login), a peer dependency.
 
-## Installation
-
-```bash
-npm install node-cs2
+```sh
+npm install node-cs2 steam-user
+# or
+pnpm add node-cs2 steam-user
+yarn add node-cs2 steam-user
+bun add node-cs2 steam-user
 ```
 
-## Quick Start
+## Quick start
 
-```javascript
+Set `STEAM_ACCOUNT_NAME`, `STEAM_PASSWORD` and, for accounts with the Steam Mobile Authenticator, `STEAM_SHARED_SECRET` (or `STEAM_REFRESH_TOKEN`).
+
+```js
 const SteamUser = require('steam-user');
 const NodeCS2 = require('node-cs2');
 
 const user = new SteamUser();
-const cs2 = new NodeCS2(user);
+const cs2 = new NodeCS2(user); // create it before the game launches
 
-// Reads STEAM_ACCOUNT_NAME, STEAM_PASSWORD and STEAM_SHARED_SECRET (or STEAM_REFRESH_TOKEN)
-// from the environment, answers Steam Guard automatically and never prompts.
+user.on('loggedOn', () => user.gamesPlayed([730])); // launch CS2; the GC hello is automatic
+cs2.on('error', (err) => console.error('GC error:', err.message));
+
+cs2.on('connectedToGC', async () => {
+	const item = await cs2.inspectItem(
+		'steam://rungame/730/76561202255233023/+csgo_econ_action_preview%20S76561198857794835A45540551473D7523863830991655521'
+	);
+	console.log(item.defindex, item.paintindex, item.paintseed, item.paintwear);
+});
+
+// Refresh token first, then password + automatic Steam Guard code. Never prompts.
 NodeCS2.login(user, { tokenStore: '.steam-tokens' }).catch((err) => {
 	console.error(`Steam login failed [${err.code}]: ${err.message}`);
 	process.exit(1);
 });
-
-user.on('loggedOn', () => {
-	user.gamesPlayed([730]); // CS2/CS:GO app ID
-});
-
-user.on('appLaunched', (appid) => {
-	if (appid == 730) {
-		cs2.helloGC();
-	}
-});
-
-cs2.on('connectedToGC', async () => {
-	// Inspect an item
-	const item = await cs2.inspectItem('76561198057249394', '2569415699', '7115007497');
-	console.log('Item:', item);
-});
 ```
 
-## Steam Login & Steam Guard (2FA)
+Accounts with email Steam Guard log in once with `npx node-cs2 login` and use the saved refresh token afterwards. See [Steam login & Steam Guard](https://sak0a.github.io/node-cs2/guide/steam-login.html).
 
-`NodeCS2.login(user, options)` (also available as `require('node-cs2/auth')`) logs a `steam-user` client on
-without ever blocking on a Steam Guard prompt, so bots, containers and AI agents can start unattended:
+## What's included
 
-1. **Refresh token first.** It uses `refreshToken` / `STEAM_REFRESH_TOKEN` or the token store, whichever lasts
-   longer. No password and no 2FA are needed. Steam refresh tokens last about 200 days and are renewed automatically
-   while a token store is configured.
-2. **Then password + automatic 2FA.** Steam Guard mobile codes are generated from the authenticator's
-   `sharedSecret` / `STEAM_SHARED_SECRET` (or an unencrypted Steam Desktop Authenticator `.maFile`), with
-   the clock synced to Steam's servers. A rejected code is retried once in the next 30-second window.
-3. **Every new token is saved** to the token store, so the next start skips the password entirely.
-
-| Environment variable                                         | Purpose                                                                         |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `STEAM_REFRESH_TOKEN`                                        | Log in with a refresh token (steam-user >= 4.28)                                |
-| `STEAM_ACCOUNT_NAME` (or `STEAM_USERNAME`), `STEAM_PASSWORD` | Password login                                                                  |
-| `STEAM_SHARED_SECRET` or `STEAM_MAFILE`                      | Generate Steam Guard mobile codes                                               |
-| `STEAM_TOKEN_STORE`                                          | Directory where refresh tokens are saved (`<account>.refresh-token`, mode 0600) |
-
-```javascript
-const { login, SteamAuthError } = require('node-cs2/auth');
-
-try {
-	const { method, warnings } = await login(user, {
-		tokenStore: '.steam-tokens', // or { get(key), set(key, token), delete(key) } for Redis/DB
-		// Optional: answer email codes (or mobile codes without a shared secret) yourself
-		onSteamGuard: async ({ type, domain, lastCodeWrong }) => askSomeone(type, domain)
-	});
-	console.log(`Logged in via ${method}`, warnings);
-} catch (err) {
-	if (err instanceof SteamAuthError && !err.retryable) {
-		// MISSING_CREDENTIALS, INVALID_CREDENTIALS, STEAM_GUARD_EMAIL_REQUIRED, TWO_FACTOR_REQUIRED,
-		// TWO_FACTOR_MISMATCH, RATE_LIMITED, ACCOUNT_UNAVAILABLE, INVALID_MAFILE: fix the setup
-		// instead of retrying in a loop, which only makes Steam rate-limit the IP.
-	}
-	throw err;
-}
-```
-
-**Accounts without a mobile authenticator** (email Steam Guard) can't generate codes headlessly. Log in once
-interactively and keep the refresh token instead:
-
-```bash
-npx node-cs2 login                          # prompts for password + Steam Guard code, saves .steam-tokens/
-npx node-cs2 login --print-token >> .env     # or print STEAM_REFRESH_TOKEN=... for a deployment
-npx node-cs2 login --mafile bot.maFile       # 2FA codes from a Steam Desktop Authenticator file
-```
-
-Never commit passwords, shared secrets or tokens. Add `.steam-tokens/` to `.gitignore`.
-
-To try it against a real account, copy `examples/.env.example` to `examples/.env` (git-ignored), fill it in, and run
-`node --env-file=examples/.env examples/login.js`.
-
-## Core Features
-
-### Item Inspection
-
-```javascript
-// Promise style
-const item = await cs2.inspectItem(owner, assetid, classid);
-
-// Embedded/masked CS2 inspect links are decoded locally, without a GC connection.
-const embeddedItem = await cs2.inspectItem(inspectLink);
-
-// Callback style
-cs2.inspectItem(owner, assetid, classid, (item) => {
-	console.log(item);
-});
-```
-
-### September 2026 protocol support
-
-Synced with [GameTracking-CS2 through September 25, 2026](https://github.com/SteamTracking/GameTracking-CS2/commit/3fc98e763328f7d1627405b389d1b6b69c5b0e38).
-Inspection results now include `customnames` (all names), `pet_food_expiration_date`, and opaque `blobdata` bytes. The existing `customname` remains the last name, or `null`, for compatibility. Direct protobuf consumers must encode names using `customnames`.
-
-`cs2.ackPetEvent(petItemId)` sends the new pet-event acknowledgement using a decimal string item ID. This is a fire-and-forget protocol helper, with no defined GC response; live pet behavior has not been verified.
-
-### December 2026 protocol sync
-
-Synced with [GameTracking-CS2 through November 17, 2026](https://github.com/SteamTracking/GameTracking-CS2/commit/1f0929becf45ae98da160cdc3e62e84745fdeebc) (CS2 1.42.0.1 is current at the time of writing). The only protobuf change is a new `CMsgVolatileContainerPricesheet` message in `base_gcmessages.proto`; no public API or Game Coordinator message IDs changed.
-
-### November 2026 protocol sync
-
-Synced with [GameTracking-CS2 through November 11, 2026](https://github.com/SteamTracking/GameTracking-CS2/commit/82e2b9d62cc97f1358c68a220a4a392c9e41c509). Only engine network and Steam stats messages changed; the Game Coordinator schema and the public API are unchanged.
-
-### October 2026 protocol sync
-
-Synced with [GameTracking-CS2 through October 28, 2026](https://github.com/SteamTracking/GameTracking-CS2/commit/b73cfdeb35e48bb20a5e6b2edc8ee3aad14dcf39). No public API changes. Upstream marked many legacy item messages `_DEPRECATED` (numeric IDs unchanged) and removed unused GC definitions, including `steammessages_gc.proto`. The bundled protobuf runtime is now protobufjs 8; code that uses the generated modules directly gets its stricter decoding (see the changelog).
-
-### Volatile Items
-
-```javascript
-// Load volatile item contents
-const items = await cs2.loadVolatileItemContents(volatileItemId);
-
-// Claim volatile item reward
-await cs2.claimVolatileItemReward(defindex);
-```
-
-### XP Shop & Rewards
-
-```javascript
-// Redeem free reward
-await cs2.redeemFreeReward(generationTime, redeemableBalance, items);
-
-// Listen for XP shop updates
-cs2.on('xpShopNotification', (data) => {
-	console.log('XP:', data.current_xp, 'Level:', data.current_level);
-});
-```
-
-### Recurring Missions
-
-```javascript
-// Request mission schedule
-const schema = await cs2.requestRecurringMissionSchedule();
-```
-
-### Premier Season
-
-```javascript
-// Set leaderboard safe name
-cs2.setLeaderboardSafeName('MySafeName');
-
-// Listen for premier season data
-cs2.on('premierSeasonSummary', (summary) => {
-	console.log('Premier season:', summary);
-});
-```
-
-### Crate Opening & Item Customization
-
-```javascript
-// Open a crate
-await cs2.openCrate(toolItemId, subjectItemId);
-await cs2.openCrate(toolItemId, subjectItemId, false, 100, 1);
-
-// Extract/encapsulate stickers
-await cs2.extractSticker(itemId, stickerSlot);
-await cs2.encapsulateSticker(stickerId);
-
-// Apply/remove patches
-await cs2.applyPatch(itemId, patchId, patchSlot);
-await cs2.removePatch(itemId, patchSlot);
-
-// Apply/remove keychains
-await cs2.applyKeychain(itemId, keychainId, keychainSlot);
-cs2.removeKeychain(itemId);
-
-// Commend a player
-cs2.commendPlayer(accountId, { cmd_friendly: true, cmd_teaching: true, cmd_leader: true });
-```
-
-> **Commendation note:** `commendPlayer()` is a low-level GC request. The protobuf payload is supported, but Valve may reject or silently ignore it unless the target is eligible. Use the target's 32-bit account ID, and expect a real recent/live match ID involving the sender and target to be required in practice. The `tokens` value may also depend on GC-side eligibility state, so it should not be treated as an arbitrary counter. Profile commendation totals may not update immediately.
+- **Item inspection** of inventory and market links through the GC; embedded CS2 links decode locally.
+- **Full item data**: stickers, keychains, variations, `highlight_reel`, `wrapped_sticker`, custom names, StatTrak.
+- **Inventory and storage units**, kept up to date from GC cache updates.
+- **Item operations**: crates, stickers, patches, keychains, name tags, crafting, volatile (rental) items.
+- **Match data and profiles**: share codes, live and recent games, player profiles, commendations.
+- **XP shop, recurring missions and Premier** season data.
+- **Headless Steam login** with refresh tokens, token stores and automatic Steam Guard mobile codes.
+- **Promise and callback APIs** with request queuing, timeouts and structured `RequestError`s.
+- **TypeScript declarations**, including types generated from the protobuf schema.
+- **Compatible with `globaloffensive`**: same methods and events. See the [migration guide](https://sak0a.github.io/node-cs2/guide/migration.html).
 
 ## Documentation
 
-- **[EXAMPLES.md](./EXAMPLES.md)** - Comprehensive usage examples
-- **[DETAILED_DOCUMENTATION.md](./DETAILED_DOCUMENTATION.md)** - Complete API reference and technical details
-- **[CHANGELOG.md](./CHANGELOG.md)** - Version history and release changes
+| Guide                                                                                           | Covers                                                             |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [Getting started](https://sak0a.github.io/node-cs2/guide/getting-started.html)                  | Install, first script, connection lifecycle                        |
+| [Steam login & Steam Guard](https://sak0a.github.io/node-cs2/guide/steam-login.html)            | `NodeCS2.login()`, token stores, 2FA, errors, `node-cs2 login` CLI |
+| [Inspecting items](https://sak0a.github.io/node-cs2/guide/inspecting-items.html)                | Inspect links, item fields, timeouts                               |
+| [Inventory & item operations](https://sak0a.github.io/node-cs2/guide/inventory.html)            | Inventory, storage units, crates, stickers, patches, keychains     |
+| [Matches & profiles](https://sak0a.github.io/node-cs2/guide/matches-and-profiles.html)          | Share codes, live games, profiles, commendations                   |
+| [XP shop, missions & Premier](https://sak0a.github.io/node-cs2/guide/xp-shop-and-missions.html) | Rewards, mission schedule, Premier summary                         |
+| [Events, errors & timeouts](https://sak0a.github.io/node-cs2/guide/events-and-errors.html)      | Events, `RequestError`, request lifecycle, troubleshooting         |
+| [API reference](https://sak0a.github.io/node-cs2/api.html)                                      | Every method, property, event and enum                             |
+| [Protocol & feature support](https://sak0a.github.io/node-cs2/guide/protocol.html)              | Protobuf snapshot, decoding rules, verification matrix             |
+| [Migrating from globaloffensive](https://sak0a.github.io/node-cs2/guide/migration.html)         | What stays the same and what changed                               |
 
-## Migration from `globaloffensive`
+**Using an AI assistant?** Point it at [`llms.txt`](https://sak0a.github.io/node-cs2/llms.txt) or [`llms-full.txt`](https://sak0a.github.io/node-cs2/llms-full.txt), the complete docs as plain Markdown.
 
-This package is **100% API compatible** with the original `globaloffensive` package:
+Also in this repository: [FEATURE_SUPPORT.md](FEATURE_SUPPORT.md) (verification evidence), [CHANGELOG.md](CHANGELOG.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-```javascript
-// Old
-const GlobalOffensive = require('globaloffensive');
+## Related projects
 
-// New - just change the require!
-const NodeCS2 = require('node-cs2');
-
-// All your existing code works unchanged!
-const cs2 = new NodeCS2(steamUser);
-```
-
-## What's Fixed
-
-- **Missing Fields** - `highlight_reel` and `wrapped_sticker` now properly extracted
-- **Modern CS2 Support** - All new CS2 fields and arrays supported
-- **Error Handling** - Comprehensive error detection and validation
-- **Code Quality** - Deduplication, better maintainability
-
-## Requirements
-
-- Node.js >= 14.0.0
-- steam-user >= 4.2.0 (>= 4.28 for refresh-token login)
-
-## License
-
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## Credits
-
-- **Original Author:** [DoctorMcKay](https://github.com/DoctorMcKay) - Original `globaloffensive` package
-- **Protobuf Definitions:** [SteamDatabase GameTracking-CS2](https://github.com/SteamDatabase/GameTracking-CS2)
-- **Fork Maintainer:** [sak0a](https://github.com/sak0a)
+- **[cs2-inspect-lib](https://github.com/sak0a/cs2-inspect-lib)** ([docs](https://sak0a.github.io/cs2-inspect-lib/)): TypeScript library for encoding and decoding CS2 inspect links, offline or in the browser. It uses node-cs2 for Steam lookups.
 
 ## Support
 
-- **Issues:** [GitHub Issues](https://github.com/sak0a/node-cs2/issues)
-- **Examples:** See [EXAMPLES.md](./EXAMPLES.md)
-- **Documentation:** See [DETAILED_DOCUMENTATION.md](./DETAILED_DOCUMENTATION.md)
+If node-cs2 saves you time, consider [sponsoring on GitHub](https://github.com/sponsors/sak0a) or a one-off [donation via PayPal](https://www.paypal.com/paypalme/sakoacom). Sponsorships help keep node-cs2 and cs2-inspect-lib in sync with CS2 updates.
 
-### Development environment
+Questions and bugs: [GitHub Issues](https://github.com/sak0a/node-cs2/issues).
 
-Use Node.js 24+ for the current lint and test tooling. The published library retains Node.js 14+ runtime support. The development dependency uses `steam-user` 5; consumers may continue using the supported `steam-user` 4 API.
+## Contributing
 
-To refresh protocols, run `npm run update-protos`. Each download uses one upstream commit; set `PROTO_REF=<commit>` to reproduce a specific snapshot.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks, protobuf updates and the docs site.
 
-## Verification and request lifecycle
+## License and credits
 
-See the [feature support matrix and migration notes](FEATURE_SUPPORT.md) for separate
-payload, decoding, offline lifecycle, and live evidence. Version 2.6 adds
-`cancelPendingRequests()`, `dispose()`, typed response events, and structured
-`NodeCS2.RequestError` failures. Sent failures quarantine their correlation key; mutations
-are never automatically retried. Existing callback and Promise signatures are retained.
+MIT License — see [LICENSE](LICENSE).
 
-Run `npm test`, `npm run test:types`, and `npm run test:consumer` for offline verification.
-Authenticated checks are explicitly opt-in through `npm run test:live`; see the matrix
-for credential setup and individual mutation selection. No live behavior is claimed here.
+- **Original author:** [DoctorMcKay](https://github.com/DoctorMcKay), creator of the [`globaloffensive`](https://github.com/DoctorMcKay/node-globaloffensive) package this library is forked from
+- **Protobuf definitions:** [SteamDatabase GameTracking-CS2](https://github.com/SteamDatabase/GameTracking-CS2)
+- **Maintainer:** [sak0a](https://github.com/sak0a)

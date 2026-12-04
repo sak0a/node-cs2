@@ -3,7 +3,7 @@ const prettier = require('eslint-config-prettier');
 module.exports = [
 	{
 		files: ['**/*.js'],
-		ignores: ['protobufs/generated/**', 'node_modules/**'],
+		ignores: ['protobufs/generated/**', 'node_modules/**', 'docs/.vitepress/dist/**', 'docs/.vitepress/cache/**'],
 		languageOptions: {
 			ecmaVersion: 2020,
 			sourceType: 'commonjs',
@@ -30,7 +30,7 @@ module.exports = [
 		}
 	},
 	{
-		ignores: ['protobufs/generated/**', 'node_modules/**']
+		ignores: ['protobufs/generated/**', 'node_modules/**', 'docs/.vitepress/dist/**', 'docs/.vitepress/cache/**']
 	},
 	prettier
 ];
