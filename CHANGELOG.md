@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased - Headless Steam login and Steam Guard 2FA
+## v2.8.0 - Headless Steam login, Steam Guard 2FA and documentation site
 
 ### Added
 
@@ -19,6 +19,11 @@
 - Examples log in with `NodeCS2.login()`. The "sentry file" example was removed; steam-user 5 no longer supports sentry files.
 - The authenticated live runner logs in through `NodeCS2.login()` and accepts `STEAM_SHARED_SECRET` / `STEAM_MAFILE`
 - `test-commend.js` reads credentials from the environment instead of the source file
+
+### Compatibility
+
+- No breaking changes: the constructor, methods, events and Game Coordinator messages are unchanged, and protobufs are the same snapshot as v2.7.2.
+- `NodeCS2.login()` works with steam-user 4.2+. Refresh-token login needs steam-user 4.28+.
 
 ### Documentation
 
