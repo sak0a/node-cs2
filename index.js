@@ -10,6 +10,9 @@ const Constants = require('./constants.js');
 const decodeInspectLink = require('./lib/inspect-link.js');
 const { request, RequestError } = require('./lib/request.js');
 NodeCS2.RequestError = RequestError;
+const auth = require('./lib/auth.js');
+NodeCS2.login = auth.login;
+NodeCS2.SteamAuthError = auth.SteamAuthError;
 
 const STEAM_APPID = Constants.STEAM_APPID;
 

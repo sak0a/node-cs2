@@ -90,9 +90,12 @@ case, provide credentials through your environment and explicitly enable the run
 CS2_LIVE=1 STEAM_REFRESH_TOKEN=... npm run test:live
 ```
 
-Alternatively set `STEAM_ACCOUNT_NAME`, `STEAM_PASSWORD`, and, if needed,
-`STEAM_TWO_FACTOR_CODE`. Do not commit credentials. No refresh token is written to
-disk. Select a single named case with `-- --case NAME`; there is no “all mutations”
+Alternatively set `STEAM_ACCOUNT_NAME` and `STEAM_PASSWORD`. For accounts with the
+mobile authenticator, set `STEAM_SHARED_SECRET` (or `STEAM_MAFILE`) so codes are generated
+automatically, or pass a one-off `STEAM_TWO_FACTOR_CODE`. The runner logs in through
+`NodeCS2.login()` and never waits on a Steam Guard prompt; missing or rejected Steam Guard
+setup is reported as an unavailable prerequisite. Do not commit credentials. No refresh
+token is written to disk. Select a single named case with `-- --case NAME`; there is no “all mutations”
 option. `CS2_LIVE_CONFIG` points to a local JSON file, for example:
 
 ```json

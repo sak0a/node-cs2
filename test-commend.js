@@ -7,15 +7,16 @@ const user = new SteamUser();
 const cs2 = new NodeCS2(user);
 
 // ─── Config ────────────────────────────────────────────────────────────────
-const CREDENTIALS = {
-	accountName: 'cs2inspectdev',
-	password: 'utg!hdh6ydp@gxh4DRV'
-};
-
-const TARGET_ACCOUNT_ID = 1705614979; // 32-bit account ID of the player to commend
+// Credentials come from the environment, never from this file:
+//   STEAM_REFRESH_TOKEN, or STEAM_ACCOUNT_NAME + STEAM_PASSWORD (+ STEAM_SHARED_SECRET)
+// Run `npx node-cs2 login` once to create .steam-tokens/ for later runs.
+const TARGET_ACCOUNT_ID = Number(process.env.COMMEND_TARGET_ACCOUNT_ID || 1705614979); // 32-bit account ID
 
 // ─── Login ─────────────────────────────────────────────────────────────────
-user.logOn(CREDENTIALS);
+NodeCS2.login(user, { tokenStore: process.env.STEAM_TOKEN_STORE || '.steam-tokens' }).catch((err) => {
+	console.error(`Steam login failed [${err.code}]: ${err.message}`);
+	process.exit(1);
+});
 
 user.on('loggedOn', () => {
 	console.log(`Logged in as ${user.steamID.getSteamID64()} (account_id: ${user.steamID.accountid})`);

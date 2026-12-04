@@ -43,19 +43,29 @@ it('never retries an uncertain mutation and distinguishes outcomes', async () =>
 it('cleans authentication waiters after a synchronous login failure', async () => {
 	const { FakeSteam } = await import('./helpers/fake-steam.mjs');
 	class ThrowingSteam extends FakeSteam {
+		steamID = null;
 		logOn() {
 			throw new Error('offline');
 		}
 		logOff() {}
 	}
 	const { main } = require('../scripts/live-test');
+	// Well-formed, so it reaches steam-user's logOn instead of failing pre-validation.
+	const claims = {
+		iss: 'steam',
+		sub: '76561198000000001',
+		aud: ['client'],
+		exp: Math.floor(Date.now() / 1000) + 86400
+	};
+	const token = `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
 	vi.useFakeTimers();
 	const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 	const previous = process.exitCode;
 	try {
-		await main([], { CS2_LIVE: '1', STEAM_REFRESH_TOKEN: 'test-token' }, { SteamUser: ThrowingSteam });
+		await main([], { CS2_LIVE: '1', STEAM_REFRESH_TOKEN: token }, { SteamUser: ThrowingSteam });
 		expect(vi.getTimerCount()).toBe(0);
-		expect(JSON.parse(log.mock.calls[0][0]).outcome).toBe('steam-or-gc-outage');
+		// steam-user rejects the token synchronously and no password is configured.
+		expect(JSON.parse(log.mock.calls[0][0]).outcome).toBe('unavailable-prerequisite');
 	} finally {
 		process.exitCode = previous;
 		log.mockRestore();

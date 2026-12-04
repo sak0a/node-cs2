@@ -42,6 +42,7 @@ try {
 	]);
 	const usage = fs
 		.readFileSync(path.join(root, 'test/types/usage.ts'), 'utf8')
+		.replace("require('../../auth')", "require('node-cs2/auth')")
 		.replace("require('../..')", "require('node-cs2')");
 	fs.writeFileSync(path.join(temporary, 'usage.ts'), usage);
 	for (const version of typescripts) {
