@@ -1,2 +1,4 @@
 node_modules
 protobufs/generated/
+docs/.vitepress/dist
+docs/.vitepress/cache

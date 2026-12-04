@@ -55,3 +55,7 @@ atlassian-ide-plugin.xml
 
 # Local example credentials
 examples/.env
+
+# VitePress generated output
+docs/.vitepress/dist/
+docs/.vitepress/cache/

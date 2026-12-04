@@ -16,9 +16,16 @@
 
 ### Changed
 
-- README and EXAMPLES log in with `NodeCS2.login()`. The "sentry file" example was removed; steam-user 5 no longer supports sentry files.
+- Examples log in with `NodeCS2.login()`. The "sentry file" example was removed; steam-user 5 no longer supports sentry files.
 - The authenticated live runner logs in through `NodeCS2.login()` and accepts `STEAM_SHARED_SECRET` / `STEAM_MAFILE`
 - `test-commend.js` reads credentials from the environment instead of the source file
+
+### Documentation
+
+- New documentation site at https://sak0a.github.io/node-cs2/ (VitePress), with `llms.txt` / `llms-full.txt` for AI tools; deployed to GitHub Pages from `master`
+- The long-form docs moved to the site. `DETAILED_DOCUMENTATION.md` and `EXAMPLES.md` now link to the matching pages; the README is shorter and contributor notes moved to `CONTRIBUTING.md`
+- Corrected outdated examples: the GC hello is automatic after `appLaunched` (no manual `helloGC()` needed), inspect callbacks are success-only, IDs and item fields are strings/`null` as decoded, and full inspect links can be passed to `inspectItem()` directly
+- `package.json` `homepage` points to the documentation site; added `docs:dev`, `docs:build` and `docs:preview` scripts
 
 ## v2.7.2 - December CS2 protocol sync
 
